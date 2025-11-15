@@ -34,10 +34,11 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"/>
 
-    <RecyclerView
+    <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerViewAvailableSlots"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"/>
+        android:layout_height="250dp"
+        android:layout_marginBottom="16dp"/>
+
 
 </LinearLayout>
