@@ -33,6 +33,7 @@ class ApplicantDashboardFragment(private val username: String = "defaultUser") :
     private lateinit var adapter: SlotAdapter
 
     private var selectedCentreId: Int = 0
+    private var selectedSlot: TimeSlot? = null  // added
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -46,50 +47,16 @@ class ApplicantDashboardFragment(private val username: String = "defaultUser") :
         val licenseInput = view.findViewById<EditText>(R.id.editTextLicenseType)
         val centreSpinner = view.findViewById<Spinner>(R.id.spinnerTestCentre)
         val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerViewAvailableSlots)
+        val submitButton = view.findViewById<Button>(R.id.buttonSubmitBooking)
 
+        // Adapter: just selects a slot
         adapter = SlotAdapter { slot ->
-            viewLifecycleOwner.lifecycleScope.launch {
-                val existingBooking = bookingViewModel.getBookingForApplicant(username)
-
-                if (existingBooking != null) {
-                    Toast.makeText(
-                        requireContext(),
-                        "You already have a booking!",
-                        Toast.LENGTH_SHORT
-                    ).show()
-
-                }
-            }
-
-            val fullName = fullNameInput.text.toString()
-            val vehicleType = vehicleTypeInput.text.toString()
-            val email = emailInput.text.toString()
-            val licenseType = licenseInput.text.toString()
-
-            if (fullName.isBlank() || vehicleType.isBlank()) {
-                Toast.makeText(requireContext(), "Please fill in Full Name and Vehicle Type", Toast.LENGTH_SHORT).show()
-                return@SlotAdapter
-            }
-
-            val booking = Booking(
-                applicantUsername = username,
-                fullName = fullName,
-                vehicleType = vehicleType,
-                slotId = slot.id,
-                centreId = slot.centreId,
-                email = if (email.isBlank()) null else email,
-                licenseType = if (licenseType.isBlank()) null else licenseType
-            )
-
-            bookingViewModel.bookSlot(booking)
-            slotViewModel.insert(slot.copy(isBooked = true))
-            Toast.makeText(requireContext(), "Slot booked!", Toast.LENGTH_SHORT).show()
-
-            // Clear inputs
-            fullNameInput.text.clear()
-            vehicleTypeInput.text.clear()
-            emailInput.text.clear()
-            licenseInput.text.clear()
+            selectedSlot = slot
+            Toast.makeText(
+                requireContext(),
+                "Selected slot: ${slot.date} ${slot.time}",
+                Toast.LENGTH_SHORT
+            ).show()
         }
 
         recyclerView.adapter = adapter
@@ -102,6 +69,49 @@ class ApplicantDashboardFragment(private val username: String = "defaultUser") :
                 slotViewModel.getSlotsForCentre(selectedCentreId).observe(viewLifecycleOwner) { slots ->
                     adapter.setSlots(slots.filter { !it.isBooked })
                 }
+            }
+        }
+
+        // Submit button click
+        submitButton.setOnClickListener {
+            val fullName = fullNameInput.text.toString()
+            val vehicleType = vehicleTypeInput.text.toString()
+            val email = emailInput.text.toString()
+            val licenseType = licenseInput.text.toString()
+
+            if (fullName.isBlank() || vehicleType.isBlank() || selectedSlot == null) {
+                Toast.makeText(requireContext(), "Fill all fields and select a slot", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            viewLifecycleOwner.lifecycleScope.launch {
+                val existingBooking = bookingViewModel.getBookingForApplicant(username)
+                if (existingBooking != null) {
+                    Toast.makeText(requireContext(), "You already have a booking!", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+
+                val slot = selectedSlot!!
+                val booking = Booking(
+                    applicantUsername = username,
+                    fullName = fullName,
+                    vehicleType = vehicleType,
+                    slotId = slot.id,
+                    centreId = slot.centreId,
+                    email = if (email.isBlank()) null else email,
+                    licenseType = if (licenseType.isBlank()) null else licenseType
+                )
+
+                bookingViewModel.bookSlot(booking)
+                slotViewModel.insert(slot.copy(isBooked = true))
+                Toast.makeText(requireContext(), "Booking confirmed!", Toast.LENGTH_SHORT).show()
+
+                // Clear inputs
+                fullNameInput.text.clear()
+                vehicleTypeInput.text.clear()
+                emailInput.text.clear()
+                licenseInput.text.clear()
+                selectedSlot = null
             }
         }
 
